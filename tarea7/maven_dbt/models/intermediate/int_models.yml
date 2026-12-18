@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: int_maven__orders_enriched
+    description: "Pedidos enriquecidos con canal UTM, dispositivo y reembolsos."
+    columns:
+      - name: order_id
+        tests: [not_null, unique]
+
+  - name: int_maven__daily_sessions_orders
+    description: "Agregación diaria de sesiones, pedidos, ingresos y tasa de conversión por canal y dispositivo."
+    columns:
+      - name: fecha
+        tests: [not_null]
+      - name: sessions
+        tests: [not_null]

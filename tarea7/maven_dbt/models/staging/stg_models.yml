@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: stg_maven__products
+    description: "Catálogo limpio de productos de Maven Fuzzy Factory."
+    columns:
+      - name: product_id
+        description: "Identificador único del producto."
+        tests: [not_null, unique]
+      - name: product_name
+        description: "Nombre del producto."
+        tests: [not_null]
+
+  - name: stg_maven__orders
+    description: "Pedidos limpios con margen calculado."
+    columns:
+      - name: order_id
+        description: "Identificador único del pedido."
+        tests: [not_null, unique]
+      - name: price_usd
+        description: "Monto total del pedido en USD."
+        tests: [not_null]
+
+  - name: stg_maven__order_items
+    description: "Ítems individuales vendidos por pedido."
+    columns:
+      - name: order_item_id
+        description: "Identificador único del ítem de pedido."
+        tests: [not_null, unique]
+
+  - name: stg_maven__order_item_refunds
+    description: "Devoluciones y reembolsos registrados."
+    columns:
+      - name: order_item_refund_id
+        description: "Identificador único del reembolso."
+        tests: [not_null, unique]
+
+  - name: stg_maven__website_sessions
+    description: "Sesiones web con canal UTM y dispositivo normalizados."
+    columns:
+      - name: website_session_id
+        description: "Identificador único de la sesión."
+        tests: [not_null, unique]

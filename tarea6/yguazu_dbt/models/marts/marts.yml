@@ -1,0 +1,158 @@
+version: 2
+
+models:
+  - name: obt_auscultacion_diaria
+    description: "One Big Table (OBT) diaria de auscultación e hidrometeorología de Yguazú, lista para consumo en dashboards."
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 2000
+            max_value: 5000
+    columns:
+      - name: fecha
+        description: "Fecha de referencia diaria (clave primaria)."
+        tests:
+          - not_null
+          - unique
+      - name: anio
+        description: "Año calendario de la fecha."
+      - name: mes
+        description: "Mes calendario (1 a 12)."
+      - name: cota_embalse_msnm
+        description: "Cota diaria del embalse de Yguazú (msnm)."
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 215
+                max_value: 225
+      - name: delta_embalse_m
+        description: "Variación diaria del nivel del embalse (m)."
+      - name: pico_corregido
+        description: "Indica si la lectura diaria del embalse tuvo corrección de pico."
+      - name: precipitacion_mm
+        description: "Precipitación diaria en milímetros (mm)."
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 300
+      - name: precip_acum_7d_mm
+        description: "Precipitación acumulada en ventana móvil de 7 días (mm)."
+      - name: temp_min_c
+        description: "Temperatura mínima diaria (°C)."
+      - name: temp_max_c
+        description: "Temperatura máxima diaria (°C)."
+      - name: temp_media_c
+        description: "Temperatura media diaria (°C)."
+      - name: amplitud_termica_c
+        description: "Amplitud térmica diaria (°C)."
+      - name: aforadores_activos
+        description: "Cantidad de aforadores triangulares con lectura válida en la fecha."
+      - name: caudal_total_vt_l_min
+        description: "Suma total de caudales medidos en los aforadores VT en la fecha (L/min)."
+      - name: caudal_promedio_vt_l_min
+        description: "Caudal promedio entre los aforadores medidos en la fecha (L/min)."
+      - name: caudal_max_vt_l_min
+        description: "Caudal máximo observado entre los aforadores en la fecha (L/min)."
+
+  - name: dim_fecha
+    description: "Dimensión calendario para análisis temporal y estacional en el esquema estrella."
+    columns:
+      - name: fecha
+        description: "Clave primaria de fecha."
+        tests:
+          - not_null
+          - unique
+      - name: anio
+        description: "Año calendario."
+      - name: trimestre
+        description: "Trimestre del año (1 a 4)."
+        tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: mes
+        description: "Número de mes (1 a 12)."
+      - name: dia
+        description: "Día del mes (1 a 31)."
+      - name: dia_semana
+        description: "Día de la semana numérico."
+      - name: estacion
+        description: "Estación climática del hemisferio sur (Verano, Otono, Invierno, Primavera)."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Verano', 'Otono', 'Invierno', 'Primavera']
+
+  - name: dim_instrumento
+    description: "Dimensión unificada de instrumentos de auscultación (aforadores VT y drenes de fundación)."
+    columns:
+      - name: instrument_id
+        description: "Identificador único del instrumento (clave primaria)."
+        tests:
+          - not_null
+          - unique
+      - name: tipo_instrumento
+        description: "Clasificación del instrumento."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Aforador Triangular (VT)', 'Dren de Fundacion']
+      - name: ubicacion_bloque
+        description: "Bloque o galería de ubicación en la presa."
+      - name: longitud_estimada_m
+        description: "Longitud estimada del dren (m); nulo para aforadores."
+      - name: porcentaje_seco
+        description: "Porcentaje histórico seco del dren (%); nulo para aforadores."
+
+  - name: fct_lecturas_aforadores
+    description: "Tabla de hechos con lecturas de caudal por aforador y fecha, enriquecida con cota del embalse y variables climáticas."
+    tests:
+      - dbt_expectations.expect_table_column_count_to_be_between:
+          arguments:
+            min_value: 8
+            max_value: 12
+    columns:
+      - name: lectura_id
+        description: "Clave subrogada MD5 generada a partir de fecha e instrument_id."
+        tests:
+          - not_null
+          - unique
+      - name: fecha
+        description: "Clave foránea hacia dim_fecha."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: fecha
+      - name: instrument_id
+        description: "Clave foránea hacia dim_instrumento."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_instrumento')
+                field: instrument_id
+      - name: caudal_l_min
+        description: "Caudal medido en el aforador (L/min)."
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 2000
+                row_condition: "caudal_l_min is not null"
+      - name: cota_embalse_msnm
+        description: "Cota del embalse asociada a la fecha de lectura (msnm)."
+      - name: delta_embalse_m
+        description: "Variación diaria de la cota del embalse (m)."
+      - name: precipitacion_mm
+        description: "Precipitación del día de lectura (mm)."
+      - name: precip_acum_7d_mm
+        description: "Precipitación acumulada de 7 días (mm)."
+      - name: temp_media_c
+        description: "Temperatura media del día de lectura (°C)."

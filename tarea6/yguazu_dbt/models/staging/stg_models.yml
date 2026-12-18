@@ -1,0 +1,108 @@
+version: 2
+
+models:
+  - name: stg_yguazu_csv__reservoir_level
+    description: "Nivel diario del embalse de Yguazú limpio y tipado desde archivo CSV ingestado por Airbyte."
+    columns:
+      - name: fecha
+        description: "Fecha de medición diaria del embalse (DATE)."
+        tests:
+          - not_null
+          - unique
+      - name: cota_embalse_msnm
+        description: "Cota del espejo de agua del embalse en metros sobre el nivel del mar (msnm)."
+        tests:
+          - not_null
+      - name: tipo_fuente
+        description: "Origen del registro de nivel (ej. N Embalse)."
+      - name: cantidad_fuentes
+        description: "Cantidad de fuentes consolidadas para la lectura del día."
+      - name: diferencia_maxima
+        description: "Diferencia máxima observada entre fuentes en el día (m)."
+      - name: pico_corregido
+        description: "Indicador booleano de si se corrigió un pico atípico en la serie."
+      - name: airbyte_extraido_en
+        description: "Marca temporal de extracción generada por Airbyte."
+
+  - name: stg_yguazu_csv__vt_aforadores
+    description: "Lecturas de caudal (L/min) de los aforadores triangulares (VT-1 a VT-11) limpias desde CSV."
+    columns:
+      - name: instrument_id
+        description: "Identificador único del aforador triangular (ej. VT-1, VT-2A)."
+        tests:
+          - not_null
+      - name: fecha
+        description: "Fecha de la lectura de caudal."
+        tests:
+          - not_null
+      - name: caudal_l_min
+        description: "Caudal de filtración medido en litros por minuto (L/min)."
+      - name: airbyte_extraido_en
+        description: "Marca temporal de extracción generada por Airbyte."
+
+  - name: stg_yguazu_csv__drenes_metadata
+    description: "Metadata estructural y estadística de los drenes de fundación desde CSV."
+    columns:
+      - name: instrument_id
+        description: "Identificador único del dren de fundación (ej. P-1, P-10)."
+        tests:
+          - not_null
+          - unique
+      - name: ubicacion_bloque
+        description: "Bloque de la presa donde se ubica el dren."
+        tests:
+          - not_null
+      - name: longitud_estimada_m
+        description: "Longitud estimada de perforación del dren en metros."
+      - name: cantidad_registros
+        description: "Total de mediciones históricas registradas para el dren."
+      - name: fecha_inicio
+        description: "Primera fecha de medición registrada."
+      - name: fecha_fin
+        description: "Última fecha de medición registrada."
+      - name: porcentaje_seco
+        description: "Porcentaje de mediciones en las que el dren estuvo seco (0 L/min)."
+      - name: mayormente_seco
+        description: "Indicador booleano cuando el porcentaje seco es >= 90%."
+      - name: airbyte_extraido_en
+        description: "Marca temporal de extracción generada por Airbyte."
+
+  - name: stg_yguazu_excel__precipitation
+    description: "Precipitación diaria (mm) limpia y tipada desde planilla Excel ingestada por Airbyte."
+    columns:
+      - name: fecha
+        description: "Fecha de registro meteorológico."
+        tests:
+          - not_null
+          - unique
+      - name: precipitacion_mm
+        description: "Precipitación diaria acumulada en milímetros (mm)."
+      - name: cantidad_fuentes
+        description: "Cantidad de fuentes pluviométricas consolidadas."
+      - name: diferencia_maxima
+        description: "Diferencia máxima entre pluviómetros del día (mm)."
+      - name: airbyte_extraido_en
+        description: "Marca temporal de extracción generada por Airbyte."
+
+  - name: stg_yguazu_excel__temperature
+    description: "Temperaturas mínima y máxima diarias (°C) limpias y tipadas desde planilla Excel."
+    tests:
+      - dbt_expectations.expect_column_pair_values_A_to_be_greater_than_B:
+          arguments:
+            column_A: temp_max_c
+            column_B: temp_min_c
+            or_equal: true
+    columns:
+      - name: fecha
+        description: "Fecha de registro de temperatura."
+        tests:
+          - not_null
+          - unique
+      - name: temp_min_c
+        description: "Temperatura mínima diaria en grados Celsius (°C)."
+      - name: temp_max_c
+        description: "Temperatura máxima diaria en grados Celsius (°C)."
+      - name: cantidad_fuentes
+        description: "Cantidad de fuentes termométricas consolidadas."
+      - name: airbyte_extraido_en
+        description: "Marca temporal de extracción generada por Airbyte."

@@ -1,0 +1,98 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{parskip}
+\usepackage{pdflscape}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{gray!8},
+    frame=single,
+    rulecolor=\color{gray!30},
+    breaklines=true,
+    showstringspaces=false
+}
+
+\geometry{margin=2cm}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue
+}
+
+\title{Reporte: Pipeline ELT completo sobre Maven Fuzzy Factory (MySQL $\rightarrow$ Airbyte $\rightarrow$ MotherDuck $\rightarrow$ dbt $\rightarrow$ Prefect $\rightarrow$ Metabase)}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+\vspace{-0.8cm}
+
+\section{Airbyte: Conexión MySQL $\rightarrow$ MotherDuck}
+
+Se importó el dataset oficial de \textbf{Maven Fuzzy Factory} (Kaggle) en \textbf{MySQL 8.0} (\texttt{mavenfuzzyfactory}): \texttt{products} (4), \texttt{order\_item\_refunds} (1,731), \texttt{orders} (32,313), \texttt{order\_items} (40,248), \texttt{website\_sessions} (467,775) y \texttt{website\_pageviews} (1,183,968). En \textbf{Airbyte} (\url{http://localhost:8000}) se configuró el origen \texttt{MySQL (Maven Fuzzy Factory)} y la conexión \texttt{MySQL (Maven) -> MotherDuck (Maven)} (\texttt{dba3065a-f69d-4223-aa59-69688aa2042f}) hacia \texttt{md:maven\_fuzzy\_factory}, sincronizando \textbf{546,944 filas} (\texttt{jobId=30} y \texttt{jobId=31}).
+
+\section{dbt: Modelos en \texttt{main\_staging} y \texttt{main\_marts}}
+
+En \texttt{tarea7/maven\_dbt} se configuró \texttt{dbt\_project.yml} con esquemas personalizados en \texttt{maven\_fuzzy\_factory}:
+\begin{itemize}
+    \item \textbf{\texttt{main\_staging} (5 vistas):} \texttt{stg\_maven\_\_products}, \texttt{stg\_maven\_\_orders}, \texttt{stg\_maven\_\_order\_items}, \texttt{stg\_maven\_\_order\_item\_refunds} y \texttt{stg\_maven\_\_website\_sessions}.
+    \item \textbf{\texttt{main\_intermediate} (2 vistas):} \texttt{int\_maven\_\_orders\_enriched} e \texttt{int\_maven\_\_daily\_sessions\_orders}.
+    \item \textbf{\texttt{main\_marts} (4 tablas):} \texttt{dim\_products} (4), \texttt{dim\_date} (1,096), \texttt{fct\_orders} (32,313) y \texttt{obt\_ecommerce\_daily} (6,575).
+\end{itemize}
+La ejecución de \texttt{dbt build} finalizó con \textbf{49/49 ejecuciones exitosas} (\texttt{ERROR=0}), incluyendo pruebas de \texttt{dbt-expectations}.
+
+\section{Prefect: Pipeline completo con \texttt{.env}}
+
+Se implementó el flujo \texttt{maven-mysql-airbyte-dbt-pipeline} en \texttt{tarea7/prefect\_pipeline.py} leyendo su configuración desde \texttt{tarea7/.env}:
+
+\begin{lstlisting}
+# Estructura de tarea7/.env
+AIRBYTE_URL=http://localhost:8000
+AIRBYTE_CONNECTION_ID=dba3065a-f69d-4223-aa59-69688aa2042f
+MOTHERDUCK_DB=maven_fuzzy_factory
+MOTHERDUCK_TOKEN=<token>
+DBT_PROJECT_DIR=.../tarea7/maven_dbt
+PREFECT_API_URL=http://127.0.0.1:4200/api
+\end{lstlisting}
+
+El flujo ejecutó secuencialmente el sync de Airbyte, \texttt{dbt build} y la verificación de métricas en MotherDuck (\texttt{fct\_orders}: 32,313 filas, ingresos netos: \$1,853,171 USD).
+
+\section{Metabase: Dashboard analítico}
+
+En \textbf{Metabase} (\url{http://127.0.0.1:3000}) se creó el tablero \textbf{Maven Fuzzy Factory --- E-Commerce Analytics (dbt main\_marts)} con \textbf{6 visualizaciones} (2 KPIs: ingresos netos totales y total de pedidos; y 4 gráficos: evolución mensual de ingresos, ingresos por producto principal, sesiones por canal UTM y tasa de conversión por dispositivo) y \textbf{3 filtros interactivos} (\textbf{Año}, \textbf{Canal UTM} y \textbf{Dispositivo}).
+
+\section{Capturas de Prefect UI y Dashboard de Metabase}
+
+\newgeometry{margin=0.4cm}
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_prefect_ui.png}
+    \caption{Prefect UI mostrando la ejecución exitosa (\texttt{crazy-bullfinch}, estado \texttt{Completed}) del pipeline Maven Fuzzy Factory.}
+\end{figure}
+\end{landscape}
+\restoregeometry
+
+\newgeometry{margin=0.4cm}
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_metabase_dashboard.png}
+    \caption{Dashboard en Metabase sobre \texttt{main\_marts} de Maven Fuzzy Factory con 6 visualizaciones y 2 filtros.}
+\end{figure}
+\end{landscape}
+\restoregeometry
+
+\end{document}

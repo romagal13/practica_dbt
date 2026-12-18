@@ -1,0 +1,33 @@
+version: 2
+
+sources:
+  - name: maven_mysql
+    description: "Tablas de e-commerce Maven Fuzzy Factory ingestadas desde MySQL vía Airbyte hacia MotherDuck."
+    database: maven_fuzzy_factory
+    schema: main
+    tables:
+      - name: products
+        description: "Catálogo de productos (4 juguetes/peluches)."
+        columns:
+          - name: product_id
+            tests: [not_null, unique]
+      - name: orders
+        description: "Pedidos confirmados en la tienda online."
+        columns:
+          - name: order_id
+            tests: [not_null, unique]
+      - name: order_items
+        description: "Ítems individuales por pedido."
+        columns:
+          - name: order_item_id
+            tests: [not_null, unique]
+      - name: order_item_refunds
+        description: "Devoluciones y reembolsos por ítem."
+        columns:
+          - name: order_item_refund_id
+            tests: [not_null, unique]
+      - name: website_sessions
+        description: "Sesiones web con atribución UTM y tipo de dispositivo."
+        columns:
+          - name: website_session_id
+            tests: [not_null, unique]

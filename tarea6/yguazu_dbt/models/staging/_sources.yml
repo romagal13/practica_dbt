@@ -1,0 +1,37 @@
+version: 2
+
+sources:
+  - name: yguazu_mysql
+    description: "Tablas ingestadas desde MySQL (yguazu_mysql) vía Airbyte hacia MotherDuck (airbyte_curso.raw_mysql)."
+    database: airbyte_curso
+    schema: main
+    tables:
+      - name: reservoir_level
+        description: "Cota diaria del embalse de Yguazú."
+        columns:
+          - name: date
+            tests: [not_null, unique]
+          - name: reservoir_level_masl
+            tests: [not_null]
+      - name: vt_aforadores
+        description: "Caudales de aforadores triangulares (VT-1 a VT-11)."
+        columns:
+          - name: instrument_id
+            tests: [not_null]
+          - name: date
+            tests: [not_null]
+      - name: drenes_fundacion_metadata
+        description: "Metadata de drenes de fundación."
+        columns:
+          - name: instrument_id
+            tests: [not_null, unique]
+      - name: precipitation
+        description: "Precipitación diaria (mm)."
+        columns:
+          - name: date
+            tests: [not_null, unique]
+      - name: temperature
+        description: "Temperatura mínima y máxima diaria (°C)."
+        columns:
+          - name: date
+            tests: [not_null, unique]

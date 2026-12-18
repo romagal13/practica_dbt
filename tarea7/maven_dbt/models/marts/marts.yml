@@ -1,0 +1,50 @@
+version: 2
+
+models:
+  - name: dim_products
+    description: "Dimensión de productos de Maven Fuzzy Factory."
+    columns:
+      - name: product_id
+        tests: [not_null, unique]
+
+  - name: dim_date
+    description: "Dimensión calendario."
+    columns:
+      - name: date_day
+        tests: [not_null, unique]
+
+  - name: fct_orders
+    description: "Tabla de hechos de pedidos con atribución de marketing, producto y reembolsos."
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          arguments:
+            min_value: 30000
+            max_value: 40000
+    columns:
+      - name: order_id
+        tests: [not_null, unique]
+      - name: primary_product_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+      - name: price_usd
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 500
+
+  - name: obt_ecommerce_daily
+    description: "One Big Table diaria de e-commerce por canal UTM y dispositivo."
+    columns:
+      - name: date_day
+        tests: [not_null]
+      - name: conversion_rate_pct
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              arguments:
+                min_value: 0
+                max_value: 100

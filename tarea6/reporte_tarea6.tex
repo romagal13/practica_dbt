@@ -1,0 +1,98 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{parskip}
+\usepackage{pdflscape}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    backgroundcolor=\color{gray!8},
+    frame=single,
+    rulecolor=\color{gray!30},
+    breaklines=true,
+    showstringspaces=false
+}
+
+\geometry{margin=2cm}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue
+}
+
+\title{Reporte: Pipeline ELT completo (MySQL $\rightarrow$ Airbyte $\rightarrow$ MotherDuck $\rightarrow$ dbt $\rightarrow$ Prefect $\rightarrow$ Metabase)}
+\author{}
+\date{}
+
+\begin{document}
+
+\maketitle
+\vspace{-0.8cm}
+
+\section{Airbyte: Conexión MySQL $\rightarrow$ MotherDuck}
+
+Se desplegó una instancia local de \textbf{MySQL 8.0} en Docker (\texttt{yguazu\_mysql}) con las cinco tablas de auscultación (\texttt{reservoir\_level}, \texttt{vt\_aforadores}, \texttt{drenes\_fundacion\_metadata}, \texttt{precipitation} y \texttt{temperature}, totalizando \textbf{9,621 filas}). En \textbf{Airbyte} (\url{http://localhost:8000}) se creó el origen \texttt{MySQL (Yguazu)} y la conexión \texttt{MySQL (Yguazu) -> MotherDuck2} (\texttt{46f88d0b-5650-4c87-b48a-0cfd51e17ff0}) hacia \texttt{md:airbyte\_curso}, sincronizando exitosamente las 9,621 filas (\texttt{jobId=28} y \texttt{jobId=29}).
+
+\section{dbt: Modelos en \texttt{main\_staging} y \texttt{main\_marts}}
+
+En \texttt{tarea6/yguazu\_dbt} se configuró \texttt{dbt\_project.yml} con esquemas personalizados para materializar las capas en MotherDuck:
+\begin{itemize}
+    \item \textbf{\texttt{main\_staging} (5 vistas):} \texttt{stg\_yguazu\_csv\_\_reservoir\_level}, \texttt{stg\_yguazu\_csv\_\_vt\_aforadores}, \texttt{stg\_yguazu\_csv\_\_drenes\_metadata}, \texttt{stg\_yguazu\_excel\_\_precipitation} y \texttt{stg\_yguazu\_excel\_\_temperature}.
+    \item \textbf{\texttt{main\_intermediate} (2 vistas):} \texttt{int\_yguazu\_\_clima\_embalse\_diario} e \texttt{int\_yguazu\_\_aforadores\_con\_embalse}.
+    \item \textbf{\texttt{main\_marts} (4 tablas):} \texttt{obt\_auscultacion\_diaria} (2,536 filas), \texttt{dim\_fecha} (2,536 filas), \texttt{dim\_instrumento} (92 filas) y \texttt{fct\_lecturas\_aforadores} (3,014 filas).
+\end{itemize}
+La ejecución de \texttt{dbt build} finalizó con \textbf{68/68 ejecuciones exitosas} (\texttt{ERROR=0}).
+
+\section{Prefect: Pipeline completo con \texttt{.env}}
+
+Se implementó el flujo \texttt{yguazu-mysql-airbyte-dbt-pipeline} en \texttt{tarea6/prefect\_pipeline.py} leyendo la configuración desde \texttt{tarea6/.env} (\texttt{AIRBYTE\_URL}, \texttt{AIRBYTE\_CONNECTION\_ID}, \texttt{MOTHERDUCK\_DB}, \texttt{MOTHERDUCK\_TOKEN}, \texttt{DBT\_PROJECT\_DIR}, \texttt{PREFECT\_API\_URL}):
+
+\begin{lstlisting}
+# Estructura de tarea6/.env
+AIRBYTE_URL=http://localhost:8000
+AIRBYTE_CONNECTION_ID=46f88d0b-5650-4c87-b48a-0cfd51e17ff0
+MOTHERDUCK_DB=airbyte_curso
+MOTHERDUCK_TOKEN=<token>
+DBT_PROJECT_DIR=.../tarea6/yguazu_dbt
+PREFECT_API_URL=http://127.0.0.1:4200/api
+\end{lstlisting}
+
+El flujo ejecutó secuencialmente las tres tareas: disparo y espera de Airbyte (\texttt{jobId=29}), ejecución de \texttt{dbt build} y verificación de conteos en \texttt{main\_staging} y \texttt{main\_marts}, completando en \textbf{2m 54s} (ejecución \texttt{brainy-pug}, estado \texttt{Completed}).
+
+\section{Metabase: Dashboard analítico}
+
+En \textbf{Metabase} (\url{http://127.0.0.1:3000}) se conectó la base \texttt{main\_marts} y se creó el tablero \textbf{Auscultación Embalse Yguazú (dbt main\_marts)} con \textbf{6 visualizaciones} (2 KPIs: cota promedio del embalse y caudal total promedio VT; y 4 gráficos: evolución mensual de cota, caudal promedio por aforador VT, precipitación total anual y temperatura media mensual) y \textbf{3 filtros interactivos} (\textbf{Año}, \textbf{Mes} y \textbf{Aforador}).
+
+\section{Capturas de Prefect UI y Dashboard de Metabase}
+
+\newgeometry{margin=0.4cm}
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_prefect_ui.png}
+    \caption{Prefect UI mostrando la ejecución exitosa (\texttt{brainy-pug}, estado \texttt{Completed}) con las 3 tareas del pipeline.}
+\end{figure}
+\end{landscape}
+\restoregeometry
+
+\newgeometry{margin=0.4cm}
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_metabase_dashboard.png}
+    \caption{Dashboard en Metabase sobre \texttt{main\_marts} con 6 visualizaciones y 2 filtros (\texttt{Año} y \texttt{Aforador}).}
+\end{figure}
+\end{landscape}
+\restoregeometry
+
+\end{document}
