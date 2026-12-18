@@ -1,4 +1,4 @@
-\documentclass[10pt,a4paper]{article}
+\documentclass[11pt,a4paper]{article}
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -10,6 +10,7 @@
 \usepackage{pdflscape}
 \usepackage{listings}
 \usepackage{xcolor}
+\usepackage{booktabs}
 
 \lstset{
     basicstyle=\ttfamily\small,
@@ -20,7 +21,7 @@
     showstringspaces=false
 }
 
-\geometry{margin=2cm}
+\geometry{margin=2.2cm}
 
 \hypersetup{
     colorlinks=true,
@@ -28,7 +29,8 @@
     urlcolor=blue
 }
 
-\title{Reporte: Pipeline ELT completo sobre Maven Fuzzy Factory (MySQL $\rightarrow$ Airbyte $\rightarrow$ MotherDuck $\rightarrow$ dbt $\rightarrow$ Prefect $\rightarrow$ Metabase)}
+\title{Informe Técnico Completo: Pipeline ELT End-to-End sobre Maven Fuzzy Factory\\
+\large (MySQL $\rightarrow$ Airbyte $\rightarrow$ MotherDuck $\rightarrow$ dbt $\rightarrow$ Prefect $\rightarrow$ Metabase)}
 \author{}
 \date{}
 
@@ -37,41 +39,87 @@
 \maketitle
 \vspace{-0.8cm}
 
-\section{Airbyte: Conexión MySQL $\rightarrow$ MotherDuck}
+\section{Origen de la base de datos}
 
-Se importó el dataset oficial de \textbf{Maven Fuzzy Factory} (Kaggle) en \textbf{MySQL 8.0} (\texttt{mavenfuzzyfactory}): \texttt{products} (4), \texttt{order\_item\_refunds} (1,731), \texttt{orders} (32,313), \texttt{order\_items} (40,248), \texttt{website\_sessions} (467,775) y \texttt{website\_pageviews} (1,183,968). En \textbf{Airbyte} (\url{http://localhost:8000}) se configuró el origen \texttt{MySQL (Maven Fuzzy Factory)} y la conexión \texttt{MySQL (Maven) -> MotherDuck (Maven)} (\texttt{dba3065a-f69d-4223-aa59-69688aa2042f}) hacia \texttt{md:maven\_fuzzy\_factory}, sincronizando \textbf{546,944 filas} (\texttt{jobId=30} y \texttt{jobId=31}).
+El proyecto se construyó sobre el dataset público de comercio electrónico \textbf{Maven Fuzzy Factory} (publicado por Maven Analytics y disponible en Kaggle), el cual simula la operación real de una tienda online de juguetes y peluches entre 2012 y 2015. Su modelo relacional original consta de seis tablas normalizadas en MySQL:
 
-\section{dbt: Modelos en \texttt{main\_staging} y \texttt{main\_marts}}
+\begin{center}
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Tabla origen} & \textbf{Descripción} & \textbf{Registros} \\
+\midrule
+\texttt{products} & Catálogo de 4 productos y fechas de lanzamiento & 4 \\
+\texttt{orders} & Pedidos confirmados, monto (\texttt{price\_usd}) y costo (\texttt{cogs\_usd}) & 32,313 \\
+\texttt{order\_items} & Ítems individuales por pedido y producto principal/secundario & 40,248 \\
+\texttt{order\_item\_refunds} & Devoluciones y montos reembolsados por ítem & 1,731 \\
+\texttt{website\_sessions} & Sesiones web con atribución UTM y tipo de dispositivo & 467,775 \\
+\texttt{website\_pageviews} & Eventos de navegación por página dentro de cada sesión & 1,183,968 \\
+\bottomrule
+\end{tabular}
+\end{center}
 
-En \texttt{tarea7/maven\_dbt} se configuró \texttt{dbt\_project.yml} con esquemas personalizados en \texttt{maven\_fuzzy\_factory}:
+Adicionalmente, el mismo entorno de ejecución aloja el caso complementario de auscultación hidrometeorológica de la presa de \textbf{Yguazú} (base \texttt{airbyte\_curso}), permitiendo contrastar ambos pipelines en Prefect y Metabase.
+
+\section{Herramientas utilizadas}
+
 \begin{itemize}
-    \item \textbf{\texttt{main\_staging} (5 vistas):} \texttt{stg\_maven\_\_products}, \texttt{stg\_maven\_\_orders}, \texttt{stg\_maven\_\_order\_items}, \texttt{stg\_maven\_\_order\_item\_refunds} y \texttt{stg\_maven\_\_website\_sessions}.
-    \item \textbf{\texttt{main\_intermediate} (2 vistas):} \texttt{int\_maven\_\_orders\_enriched} e \texttt{int\_maven\_\_daily\_sessions\_orders}.
-    \item \textbf{\texttt{main\_marts} (4 tablas):} \texttt{dim\_products} (4), \texttt{dim\_date} (1,096), \texttt{fct\_orders} (32,313) y \texttt{obt\_ecommerce\_daily} (6,575).
+    \item \textbf{Docker y Docker Compose:} despliegue aislado de \textbf{MySQL 8.0} (\texttt{tarea6\_mysql}) y \textbf{Metabase} (\texttt{tarea6\_metabase}).
+    \item \textbf{Airbyte (abctl / Kubernetes \texttt{kind}):} ingesta ELT desde \texttt{source-mysql} hacia \texttt{destination-motherduck}.
+    \item \textbf{MotherDuck (DuckDB Cloud):} almacenamiento analítico (\texttt{maven\_fuzzy\_factory} y \texttt{airbyte\_curso}).
+    \item \textbf{dbt Core + dbt-duckdb + \texttt{dbt-expectations}:} modelado SQL en 3 capas (\texttt{main\_staging}, \texttt{main\_intermediate}, \texttt{main\_marts}) y validación automática de calidad de datos.
+    \item \textbf{Prefect 3:} orquestación en Python (\texttt{prefect\_pipeline.py}) con variables externalizadas en \texttt{.env} y servidor UI en \url{http://127.0.0.1:4200}.
+    \item \textbf{Metabase:} capa de visualización BI con tableros interactivos (\url{http://127.0.0.1:3000}).
 \end{itemize}
-La ejecución de \texttt{dbt build} finalizó con \textbf{49/49 ejecuciones exitosas} (\texttt{ERROR=0}), incluyendo pruebas de \texttt{dbt-expectations}.
 
-\section{Prefect: Pipeline completo con \texttt{.env}}
+\section{Pasos seguidos}
 
-Se implementó el flujo \texttt{maven-mysql-airbyte-dbt-pipeline} en \texttt{tarea7/prefect\_pipeline.py} leyendo su configuración desde \texttt{tarea7/.env}:
+\begin{enumerate}
+    \item \textbf{Carga inicial en MySQL:} se levantó MySQL 8.0 en Docker, se importó el dump SQL de Maven Fuzzy Factory (\texttt{110 MB}) en el esquema \texttt{mavenfuzzyfactory} y se otorgaron permisos de lectura al usuario \texttt{airbyte}.
+    \item \textbf{Ingesta Airbyte $\rightarrow$ MotherDuck:} se creó la base \texttt{maven\_fuzzy\_factory} en MotherDuck, se configuró el conector origen \texttt{MySQL (Maven Fuzzy Factory)} apuntando al gateway de red Docker (\texttt{172.24.0.1:3306}) y se ejecutó la conexión \texttt{MySQL (Maven) -> MotherDuck (Maven)} sincronizando \textbf{546,944 filas}.
+    \item \textbf{Transformación en dbt (\texttt{tarea7/maven\_dbt}):} se declararon las fuentes en \texttt{\_sources.yml} y se implementaron:
+    \begin{itemize}
+        \item \texttt{main\_staging} (5 vistas): limpieza, tipado y normalización de canales UTM (\texttt{stg\_maven\_\_*}).
+        \item \texttt{main\_intermediate} (2 vistas): cruce de pedidos con sesiones y reembolsos (\texttt{int\_maven\_\_orders\_enriched}) y agregación diaria por canal/dispositivo (\texttt{int\_maven\_\_daily\_sessions\_orders}).
+        \item \texttt{main\_marts} (4 tablas): \texttt{dim\_products} (4), \texttt{dim\_date} (1,096), \texttt{fct\_orders} (32,313) y \texttt{obt\_ecommerce\_daily} (6,575).
+    \end{itemize}
+    La ejecución de \texttt{dbt build} finalizó con \textbf{49/49 ejecuciones exitosas} (\texttt{ERROR=0}).
+    \item \textbf{Orquestación con Prefect y \texttt{.env}:} se implementó \texttt{tarea7/prefect\_pipeline.py} leyendo credenciales y rutas desde \texttt{tarea7/.env}, encadenando el disparo de Airbyte (\texttt{jobId=31}), la ejecución de \texttt{dbt build} y la verificación de métricas finales en MotherDuck (\$1,853,171.06 USD de ingresos netos).
+    \item \textbf{Visualización en Metabase:} se publicaron tableros sobre \texttt{main\_marts} con \textbf{6 visualizaciones} (2 KPIs + 4 gráficos) y \textbf{3 filtros interactivos} (\textbf{Año}, \textbf{Canal UTM} y \textbf{Dispositivo} para Maven; \textbf{Año}, \textbf{Mes} y \textbf{Aforador} para Yguazú).
+\end{enumerate}
 
-\begin{lstlisting}
-# Estructura de tarea7/.env
-AIRBYTE_URL=http://localhost:8000
-AIRBYTE_CONNECTION_ID=dba3065a-f69d-4223-aa59-69688aa2042f
-MOTHERDUCK_DB=maven_fuzzy_factory
-MOTHERDUCK_TOKEN=<token>
-DBT_PROJECT_DIR=.../tarea7/maven_dbt
-PREFECT_API_URL=http://127.0.0.1:4200/api
-\end{lstlisting}
+\section{Problemas encontrados y soluciones aplicadas}
 
-El flujo ejecutó secuencialmente el sync de Airbyte, \texttt{dbt build} y la verificación de métricas en MotherDuck (\texttt{fct\_orders}: 32,313 filas, ingresos netos: \$1,853,171 USD).
+\begin{enumerate}
+    \item \textbf{Descarga desde Kaggle sin credenciales API (\texttt{403 Forbidden}):} \texttt{kagglehub} rechazó la descarga automática al no existir \texttt{kaggle.json} local. \textit{Solución:} se obtuvo el script SQL oficial de Maven Fuzzy Factory y se importó directamente en MySQL 8.0.
+    \item \textbf{Conectividad de red entre Airbyte (\texttt{kind}) y MySQL en Docker:} desde los pods de Airbyte, \texttt{localhost} apunta al propio pod y no al host. \textit{Solución:} se identificó la IP gateway de la red \texttt{kind} (\texttt{172.24.0.1:3306}), verificando conectividad TCP antes de registrar el origen en Airbyte.
+    \item \textbf{Desajuste de esquema en MotherDuck al ejecutar dbt:} inicialmente \texttt{\_sources.yml} buscaba un esquema personalizado que Airbyte consolidó en \texttt{main}. \textit{Solución:} se apuntaron las fuentes a \texttt{schema: main} en \texttt{\_sources.yml} y se usaron esquemas personalizados en \texttt{dbt\_project.yml} (\texttt{+schema: staging} y \texttt{+schema: marts}) para materializar \texttt{main\_staging} y \texttt{main\_marts}.
+    \item \textbf{Incompatibilidad glibc/musl en Metabase con DuckDB JNI:} el contenedor oficial \texttt{metabase/metabase:latest} está basado en Alpine Linux (musl), por lo que el driver nativo \texttt{libduckdb\_java.so} falló por ausencia de \texttt{libstdc++.so.6} y cerró la JVM al conectar. \textit{Solución:} se materializó una réplica limpia de las tablas finales \texttt{main\_marts} hacia MySQL (\texttt{maven\_marts} y \texttt{main\_marts}) para que Metabase consulte vía JDBC puro con estabilidad total.
+    \item \textbf{Tiempo de sincronización de \texttt{website\_pageviews} (1.18M filas):} la tabla de eventos por página duplicaba el volumen total en entorno local. \textit{Solución:} se priorizaron los 5 streams centrales (\texttt{546,944} filas) para equilibrar cobertura analítica y tiempos de ejecución en Prefect.
+\end{enumerate}
 
-\section{Metabase: Dashboard analítico}
+\section{Evidencias: Airbyte, Prefect UI y Dashboards en Metabase}
 
-En \textbf{Metabase} (\url{http://127.0.0.1:3000}) se creó el tablero \textbf{Maven Fuzzy Factory --- E-Commerce Analytics (dbt main\_marts)} con \textbf{6 visualizaciones} (2 KPIs: ingresos netos totales y total de pedidos; y 4 gráficos: evolución mensual de ingresos, ingresos por producto principal, sesiones por canal UTM y tasa de conversión por dispositivo) y \textbf{3 filtros interactivos} (\textbf{Año}, \textbf{Canal UTM} y \textbf{Dispositivo}).
+\newgeometry{margin=0.4cm}
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_airbyte_connections.png}
+    \caption{Airbyte UI mostrando las conexiones activas hacia MotherDuck (MySQL Maven, MySQL Yguazú y fuentes Drive).}
+\end{figure}
+\end{landscape}
+\restoregeometry
 
-\section{Capturas de Prefect UI y Dashboard de Metabase}
+\newgeometry{margin=0.4cm}
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_prefect_runs.png}
+    \caption{Prefect UI (\texttt{Runs}) mostrando las ejecuciones exitosas (\texttt{Completed}) de Maven Fuzzy Factory (\texttt{crazy-bullfinch}) e Yguazú (\texttt{brainy-pug}).}
+\end{figure}
+\end{landscape}
+\restoregeometry
 
 \newgeometry{margin=0.4cm}
 \begin{landscape}
@@ -79,7 +127,7 @@ En \textbf{Metabase} (\url{http://127.0.0.1:3000}) se creó el tablero \textbf{M
 \begin{figure}[p]
     \centering
     \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_prefect_ui.png}
-    \caption{Prefect UI mostrando la ejecución exitosa (\texttt{crazy-bullfinch}, estado \texttt{Completed}) del pipeline Maven Fuzzy Factory.}
+    \caption{Detalle de la ejecución \texttt{crazy-bullfinch} en Prefect UI con la línea de tiempo de las 3 tareas y los logs de Airbyte (\texttt{546,944} filas).}
 \end{figure}
 \end{landscape}
 \restoregeometry
@@ -90,7 +138,40 @@ En \textbf{Metabase} (\url{http://127.0.0.1:3000}) se creó el tablero \textbf{M
 \begin{figure}[p]
     \centering
     \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_metabase_dashboard.png}
-    \caption{Dashboard en Metabase sobre \texttt{main\_marts} de Maven Fuzzy Factory con 6 visualizaciones y 2 filtros.}
+    \caption{Dashboard de Maven Fuzzy Factory en Metabase (\texttt{main\_marts}): vista general con 6 visualizaciones y 3 filtros (\texttt{Año}, \texttt{Canal UTM}, \texttt{Dispositivo}).}
+\end{figure}
+\end{landscape}
+\restoregeometry
+
+\newgeometry{margin=0.4cm}
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_metabase_filtro_1.png}
+    \caption{Dashboard de Maven Fuzzy Factory con los 3 filtros aplicados: \texttt{Año = 2014}, \texttt{Canal UTM = gsearch}, \texttt{Dispositivo = desktop} (\$547,227 USD, 8,965 pedidos).}
+\end{figure}
+\end{landscape}
+\restoregeometry
+
+\newgeometry{margin=0.4cm}
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_metabase_filtro_2.png}
+    \caption{Dashboard de Maven Fuzzy Factory con los 3 filtros aplicados: \texttt{Año = 2013}, \texttt{Canal UTM = bsearch}, \texttt{Dispositivo = mobile} (\$3,635 USD, 76 pedidos).}
+\end{figure}
+\end{landscape}
+\restoregeometry
+
+\newgeometry{margin=0.4cm}
+\begin{landscape}
+\thispagestyle{empty}
+\begin{figure}[p]
+    \centering
+    \includegraphics[width=\linewidth,height=0.91\textheight,keepaspectratio]{captura_metabase_yguazu_filtro.png}
+    \caption{Dashboard complementario de Auscultación Yguazú en Metabase (\texttt{main\_marts}) con 6 visualizaciones y 3 filtros (\texttt{Año = 2023} aplicado).}
 \end{figure}
 \end{landscape}
 \restoregeometry
