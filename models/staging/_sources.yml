@@ -1,0 +1,69 @@
+version: 2
+
+sources:
+  - name: yguazu_drive_csv
+    description: "Archivos CSV de auscultación y nivel del embalse de Yguazú ingestados desde Google Drive vía Airbyte (source-google-drive, formato CSV)."
+    database: airbyte_curso
+    schema: main
+    tables:
+      - name: reservoir_level
+        description: "Cota diaria del embalse de Yguazú (msnm) consolidada."
+        columns:
+          - name: date
+            description: "Fecha de medición (YYYY-MM-DD)."
+            tests:
+              - not_null
+              - unique
+          - name: reservoir_level_masl
+            description: "Nivel del embalse en metros sobre el nivel del mar (msnm)."
+            tests:
+              - not_null
+      - name: vt_aforadores
+        description: "Lecturas consolidadas de caudales en aforadores triangulares (VT-1 a VT-11)."
+        columns:
+          - name: instrument_id
+            description: "Identificador del aforador (ej. VT-1, VT-2A)."
+            tests:
+              - not_null
+          - name: date
+            description: "Fecha de lectura."
+            tests:
+              - not_null
+          - name: flow_l_min
+            description: "Caudal medido en litros por minuto (L/min)."
+      - name: drenes_fundacion_metadata
+        description: "Catálogo y metadata de drenes de fundación de la presa."
+        columns:
+          - name: instrument_id
+            description: "Identificador del dren (ej. P-1, P-10)."
+            tests:
+              - not_null
+              - unique
+
+  - name: yguazu_drive_excel
+    description: "Planillas Excel meteorológicas (precipitación y temperatura) ingestadas desde Google Drive vía Airbyte (source-google-drive, formato Excel)."
+    database: airbyte_curso
+    schema: main
+    tables:
+      - name: precipitation
+        description: "Precipitación diaria registrada en la estación de Yguazú (mm)."
+        columns:
+          - name: date
+            description: "Fecha de registro."
+            tests:
+              - not_null
+              - unique
+          - name: precipitation_mm
+            description: "Precipitación diaria en milímetros."
+      - name: temperature
+        description: "Temperatura mínima y máxima diaria registrada en Yguazú (°C)."
+        columns:
+          - name: date
+            description: "Fecha de registro."
+            tests:
+              - not_null
+              - unique
+          - name: temp_min_c
+            description: "Temperatura mínima diaria (°C)."
+          - name: temp_max_c
+            description: "Temperatura máxima diaria (°C)."

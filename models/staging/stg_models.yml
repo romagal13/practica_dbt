@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: stg_yguazu_csv__reservoir_level
+    description: "Nivel diario del embalse de Yguazú limpio y tipado desde CSV."
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+          - unique
+      - name: cota_embalse_msnm
+        tests:
+          - not_null
+
+  - name: stg_yguazu_csv__vt_aforadores
+    description: "Lecturas de caudal (L/min) de los aforadores triangulares desde CSV."
+    columns:
+      - name: instrument_id
+        tests:
+          - not_null
+      - name: fecha
+        tests:
+          - not_null
+
+  - name: stg_yguazu_csv__drenes_metadata
+    description: "Metadata estructural de drenes de fundación desde CSV."
+    columns:
+      - name: instrument_id
+        tests:
+          - not_null
+          - unique
+
+  - name: stg_yguazu_excel__precipitation
+    description: "Precipitación diaria (mm) limpia y tipada desde Excel."
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+          - unique
+
+  - name: stg_yguazu_excel__temperature
+    description: "Temperaturas mínima y máxima diarias (°C) limpias y tipadas desde Excel."
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+          - unique

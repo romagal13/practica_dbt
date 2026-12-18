@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: obt_auscultacion_diaria
+    description: "One Big Table (OBT) diaria de auscultación e hidrometeorología de Yguazú, lista para dashboards."
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+          - unique
+      - name: cota_embalse_msnm
+        tests:
+          - not_null
+
+  - name: dim_fecha
+    description: "Dimensión calendario para análisis temporal y estacional."
+    columns:
+      - name: fecha
+        tests:
+          - not_null
+          - unique
+
+  - name: dim_instrumento
+    description: "Dimensión unificada de instrumentos de auscultación (aforadores VT y drenes de fundación)."
+    columns:
+      - name: instrument_id
+        tests:
+          - not_null
+          - unique
+
+  - name: fct_lecturas_aforadores
+    description: "Tabla de hechos con lecturas de caudal por aforador y fecha, enriquecida con cota del embalse y variables climáticas."
+    columns:
+      - name: lectura_id
+        tests:
+          - not_null
+          - unique
+      - name: fecha
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_fecha')
+                field: fecha
+      - name: instrument_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_instrumento')
+                field: instrument_id
