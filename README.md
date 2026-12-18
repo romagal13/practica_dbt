@@ -1,6 +1,6 @@
 # Yguazú dbt — Pipeline Analítico de Auscultación (Airbyte + MotherDuck + dbt)
 
-Proyecto **dbt** con arquitectura en 3 capas (`staging`, `intermediate`, `marts`) sobre datos de auscultación e hidrometeorología del embalse de Yguazú ingestados mediante **Airbyte** hacia **MotherDuck** (`airbyte_curso`).
+Proyecto **dbt** con arquitectura en 3 capas (`staging`, `intermediate`, `marts`), pruebas de calidad de datos (`dbt build`) y documentación completa sobre datos de auscultación e hidrometeorología del embalse de Yguazú ingestados mediante **Airbyte** hacia **MotherDuck** (`airbyte_curso`).
 
 ## Fuentes (Airbyte → MotherDuck)
 
@@ -16,20 +16,22 @@ Declaradas en [`models/staging/_sources.yml`](models/staging/_sources.yml):
 
 ## Arquitectura en 3 capas
 
-- **Staging (`views`)**
-  - `stg_yguazu_csv__reservoir_level`
-  - `stg_yguazu_csv__vt_aforadores`
-  - `stg_yguazu_csv__drenes_metadata`
-  - `stg_yguazu_excel__precipitation`
-  - `stg_yguazu_excel__temperature`
-- **Intermediate (`views`)**
-  - `int_yguazu__clima_embalse_diario`: cruce diario de cota del embalse, precipitación (incluyendo acumulado móvil de 7 días) y temperatura media/amplitud térmica.
-  - `int_yguazu__aforadores_con_embalse`: enriquecimiento de lecturas de aforadores con nivel del embalse y variables climáticas del día.
-- **Marts (`tables`)**
-  - `obt_auscultacion_diaria`: **One Big Table (OBT)** diaria lista para dashboards.
-  - `dim_fecha`: dimensión calendario y estacional.
-  - `dim_instrumento`: dimensión unificada de aforadores y drenes de fundación.
-  - `fct_lecturas_aforadores`: tabla de hechos a grano `(fecha, instrument_id)`.
+- **Staging (`views`)** — [`models/staging/stg_models.yml`](models/staging/stg_models.yml):
+  - `stg_yguazu_csv__reservoir_level`, `stg_yguazu_csv__vt_aforadores`, `stg_yguazu_csv__drenes_metadata`, `stg_yguazu_excel__precipitation`, `stg_yguazu_excel__temperature`
+- **Intermediate (`views`)** — [`models/intermediate/int_models.yml`](models/intermediate/int_models.yml):
+  - `int_yguazu__clima_embalse_diario`, `int_yguazu__aforadores_con_embalse`
+- **Marts (`tables`)** — [`models/marts/marts.yml`](models/marts/marts.yml):
+  - `obt_auscultacion_diaria` (OBT diaria), `dim_fecha`, `dim_instrumento`, `fct_lecturas_aforadores`
+
+## Calidad de datos y pruebas (`dbt build` — 68/68 PASS)
+
+- **Paquetes (`packages.yml`):** `metaplane/dbt_expectations` (`0.10.10`) y `godatadriven/dbt_date` (`0.21.0`).
+- **Tests genéricos:** `unique`, `not_null`, `accepted_values` y `relationships`.
+- **Tests de `dbt-expectations`:** `expect_table_row_count_to_be_between`, `expect_table_column_count_to_be_between`, `expect_column_values_to_be_between` (cota del embalse, precipitación, caudal) y `expect_column_pair_values_A_to_be_greater_than_B` (`temp_max_c >= temp_min_c`).
+- **Singular tests personalizados (`tests/`):**
+  - [`assert_precip_acum_7d_ge_diaria.sql`](tests/assert_precip_acum_7d_ge_diaria.sql)
+  - [`assert_fct_aforadores_total_coincide_obt.sql`](tests/assert_fct_aforadores_total_coincide_obt.sql)
+  - [`assert_rango_fechas_drenes_valido.sql`](tests/assert_rango_fechas_drenes_valido.sql)
 
 ## DAG generado por `dbt docs`
 
@@ -40,9 +42,8 @@ Declaradas en [`models/staging/_sources.yml`](models/staging/_sources.yml):
 Configurar `~/.dbt/profiles.yml` con el perfil `yguazu_dbt` apuntando a `md:airbyte_curso` y `motherduck_token`, y ejecutar:
 
 ```bash
-dbt debug
-dbt run
-dbt test
+dbt deps
+dbt build
 dbt docs generate
 dbt docs serve
 ```

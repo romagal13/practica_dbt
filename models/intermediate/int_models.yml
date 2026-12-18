@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: int_yguazu__clima_embalse_diario
+    description: "Modelo intermedio que integra la cota diaria del embalse con precipitación (diaria y acumulada móvil 7 días) y temperatura."
+    columns:
+      - name: fecha
+        description: "Fecha del registro diario integrado."
+        tests:
+          - not_null
+          - unique
+      - name: cota_embalse_msnm
+        description: "Cota del embalse en msnm."
+        tests:
+          - not_null
+      - name: delta_embalse_m
+        description: "Variación diaria de la cota del embalse respecto al día anterior (m)."
+      - name: pico_corregido
+        description: "Indicador de corrección de pico atípico en el nivel."
+      - name: precipitacion_mm
+        description: "Precipitación diaria (mm), imputando 0.0 cuando no hay registro."
+        tests:
+          - not_null
+      - name: precip_acum_7d_mm
+        description: "Precipitación acumulada móvil de los últimos 7 días (mm)."
+        tests:
+          - not_null
+      - name: temp_min_c
+        description: "Temperatura mínima diaria (°C)."
+      - name: temp_max_c
+        description: "Temperatura máxima diaria (°C)."
+      - name: temp_media_c
+        description: "Temperatura media diaria calculada como promedio de mínima y máxima (°C)."
+      - name: amplitud_termica_c
+        description: "Amplitud térmica diaria (temp_max_c - temp_min_c) en °C."
+
+  - name: int_yguazu__aforadores_con_embalse
+    description: "Modelo intermedio que enriquece cada lectura de caudal en aforadores VT con la cota del embalse y variables climáticas de ese día."
+    columns:
+      - name: fecha
+        description: "Fecha de la lectura del aforador."
+        tests:
+          - not_null
+      - name: instrument_id
+        description: "Identificador del aforador triangular."
+        tests:
+          - not_null
+      - name: caudal_l_min
+        description: "Caudal medido en L/min."
+      - name: cota_embalse_msnm
+        description: "Cota del embalse en la fecha de la lectura (msnm)."
+      - name: delta_embalse_m
+        description: "Variación diaria de la cota del embalse (m)."
+      - name: precipitacion_mm
+        description: "Precipitación registrada en la fecha (mm)."
+      - name: precip_acum_7d_mm
+        description: "Precipitación acumulada de 7 días previos a la lectura (mm)."
+      - name: temp_min_c
+        description: "Temperatura mínima diaria (°C)."
+      - name: temp_max_c
+        description: "Temperatura máxima diaria (°C)."
+      - name: temp_media_c
+        description: "Temperatura media diaria (°C)."
